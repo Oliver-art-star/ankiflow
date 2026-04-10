@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AnkiFlow</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔄</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    :root{--bg:#0a0a0f;--bg-card:#12121a;--bg-elevated:#1a1a26;--bg-hover:#22223a;--border:#2a2a3e;--text:#e8e8f0;--text-dim:#8888a0;--text-muted:#55556a;--accent:#6366f1;--accent-glow:rgba(99,102,241,.3);--green:#22c55e;--green-dim:rgba(34,197,94,.15);--red:#ef4444;--red-dim:rgba(239,68,68,.15);--orange:#f59e0b;--orange-dim:rgba(245,158,11,.15);--blue:#3b82f6;--pink:#ec4899;--radius:14px;--radius-sm:8px;--font:'DM Sans',sans-serif;--mono:'Space Mono',monospace}
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+    #root{min-height:100vh}
+    .glow-orb{position:fixed;border-radius:50%;filter:blur(120px);pointer-events:none;z-index:0;opacity:.4}
+    ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+    .flip-container{perspective:1200px;width:100%;max-width:520px;height:340px;cursor:pointer;margin:0 auto}
+    .flip-inner{position:relative;width:100%;height:100%;transition:transform .6s cubic-bezier(.4,0,.2,1);transform-style:preserve-3d}
+    .flip-inner.flipped{transform:rotateY(180deg)}
+    .flip-face{position:absolute;inset:0;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:var(--radius);padding:32px;border:1px solid var(--border);overflow:auto}
+    .flip-front{background:linear-gradient(135deg,var(--bg-elevated),var(--bg-card))}
+    .flip-back{background:linear-gradient(135deg,#1a1a30,#15152a);transform:rotateY(180deg);border-color:var(--accent);box-shadow:0 0 40px var(--accent-glow)}
+    .rating-btn{border:none;padding:12px 20px;border-radius:var(--radius-sm);font-family:var(--font);font-weight:600;font-size:13px;cursor:pointer;transition:all .2s;color:#fff;flex:1;min-width:80px}
+    .rating-btn:hover{transform:translateY(-2px);filter:brightness(1.15)}
+    .r-fail{background:var(--red)}.r-hard{background:var(--orange)}.r-good{background:var(--green)}.r-easy{background:var(--accent)}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+    @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+    @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.05)}100%{transform:scale(1)}}
+    .anim-up{animation:fadeUp .4s ease-out both}.anim-slide{animation:slideIn .3s ease-out both}
+    .shake{animation:shake .4s ease}.pop{animation:pop .3s ease}
+    .prog-track{width:100%;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+    .prog-fill{height:100%;border-radius:2px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+    kbd{display:inline-block;padding:2px 6px;font-family:var(--mono);font-size:11px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text-dim)}
+    .q-opt{background:var(--bg-card);border:2px solid var(--border);border-radius:var(--radius-sm);padding:16px 20px;cursor:pointer;transition:all .2s;font-family:var(--font);font-size:15px;color:var(--text);text-align:left;width:100%;display:flex;align-items:center;gap:12px}
+    .q-opt:hover{border-color:var(--accent);background:var(--bg-hover)}
+    .q-opt.correct{border-color:var(--green);background:var(--green-dim);color:var(--green)}
+    .q-opt.wrong{border-color:var(--red);background:var(--red-dim);color:var(--red)}
+    .q-opt.reveal{border-color:var(--green);opacity:.6}
+    .q-opt .kh{width:28px;height:28px;border-radius:6px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:var(--text-muted);flex-shrink:0}
+    .t-input{width:100%;background:var(--bg);border:2px solid var(--border);border-radius:var(--radius-sm);padding:16px 20px;color:var(--text);font-size:18px;font-family:var(--font);outline:none;text-align:center}
+    .t-input:focus{border-color:var(--accent)}
+    .t-input.t-ok{border-color:var(--green);background:var(--green-dim)}
+    .t-input.t-no{border-color:var(--red);background:var(--red-dim)}
+    .img-zone{border:2px dashed var(--border);border-radius:var(--radius-sm);padding:14px;text-align:center;cursor:pointer;transition:all .2s;color:var(--text-muted);font-size:13px;min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+    .img-zone:hover{border-color:var(--accent);color:var(--accent)}
+    .img-zone img{max-width:100%;max-height:90px;border-radius:6px}
+    .card-img{max-width:100%;max-height:120px;border-radius:8px;object-fit:contain;margin:8px 0}
+    .err-banner{background:var(--red-dim);border:1px solid rgba(239,68,68,.3);color:var(--red);padding:16px 24px;border-radius:var(--radius-sm);text-align:center;margin:20px;font-size:14px;line-height:1.6}
+    .err-banner code{background:rgba(0,0,0,.3);padding:2px 8px;border-radius:4px;font-family:var(--mono);font-size:12px}
+    .badge-inv{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;background:var(--orange-dim);color:var(--orange);border:1px solid rgba(245,158,11,.3)}
+    .badge-mode{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;background:rgba(99,102,241,.12);color:var(--accent);border:1px solid rgba(99,102,241,.3)}
+    .slider-w{display:flex;flex-direction:column;gap:8px;width:100%}
+    .slider-w input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:3px;background:var(--border);outline:none}
+    .slider-w input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 10px var(--accent-glow)}
+    .rst-btn{background:none;border:1px solid rgba(239,68,68,.3);color:var(--red);padding:8px 14px;border-radius:var(--radius-sm);cursor:pointer;font-family:var(--font);font-size:12px;font-weight:600;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+    .rst-btn:hover{background:var(--red-dim);border-color:var(--red)}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useRef} = React;
+
+/* ─── Configuration ──────────────────────────────────────────────────────── */
+const API = window.location.origin + "/api";
+const HOST = window.location.origin;
+
+/* ─── API helper ─────────────────────────────────────────────────────────── */
+async function api(path, opts={}) {
+  try {
+    const res = await fetch(API+path, {
+      headers:{"Content-Type":"application/json"},
+      ...opts,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  } catch(e) { console.error("API:", e); return null; }
+}
+
+/* Upload an image file via multipart form data. Returns the server path. */
+async function uploadImage(file) {
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const res = await fetch(HOST+"/api/upload", {method:"POST", body:fd});
+    if (!res.ok) throw new Error("Upload failed");
+    const data = await res.json();
+    return data.url || "";
+  } catch(e) { console.error("Upload:", e); return ""; }
+}
+
+/* ─── Icon components (inline SVG) ───────────────────────────────────────── */
+const I={
+  back:()=><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>,
+  plus:()=><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>,
+  play:()=><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>,
+  trash:()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>,
+  edit:()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+  imp:()=><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>,
+  chart:()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>,
+  check:()=><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M20 6L9 17l-5-5"/></svg>,
+  flip:()=><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>,
+  test:()=><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>,
+  reset:()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 105.64-11.36L1 10"/></svg>,
+  img:()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>,
+};
+
+/* ─── Reusable UI primitives ─────────────────────────────────────────────── */
+function Btn({children,onClick,variant="primary",size="md",style:s,disabled,...p}){
+  const base={border:"none",borderRadius:"var(--radius-sm)",fontFamily:"var(--font)",fontWeight:600,cursor:disabled?"not-allowed":"pointer",display:"inline-flex",alignItems:"center",gap:8,transition:"all .2s",opacity:disabled?.5:1};
+  const sz={sm:{padding:"8px 14px",fontSize:13},md:{padding:"12px 22px",fontSize:14}};
+  const vr={primary:{background:"var(--accent)",color:"#fff"},ghost:{background:"transparent",color:"var(--text-dim)",border:"1px solid var(--border)"},danger:{background:"var(--red-dim)",color:"var(--red)",border:"1px solid rgba(239,68,68,.3)"}};
+  return <button onClick={disabled?undefined:onClick} style={{...base,...sz[size],...vr[variant],...s}} {...p}>{children}</button>;
+}
+function Inp({label,...p}){
+  return <div style={{display:"flex",flexDirection:"column",gap:6}}>
+    {label&&<label style={{fontSize:13,color:"var(--text-dim)",fontWeight:500}}>{label}</label>}
+    <input {...p} style={{background:"var(--bg)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",padding:"12px 16px",color:"var(--text)",fontSize:14,fontFamily:"var(--font)",outline:"none",...p.style}} onFocus={e=>e.target.style.borderColor="var(--accent)"} onBlur={e=>e.target.style.borderColor="var(--border)"}/>
+  </div>;
+}
+function Modal({open,onClose,title,children}){
+  if(!open)return null;
+  return <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.7)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:20}}>
+    <div onClick={e=>e.stopPropagation()} className="anim-up" style={{background:"var(--bg-card)",borderRadius:"var(--radius)",border:"1px solid var(--border)",padding:32,width:"100%",maxWidth:520,maxHeight:"85vh",overflow:"auto"}}>
+      <h3 style={{fontSize:20,fontWeight:700,marginBottom:24}}>{title}</h3>{children}
+    </div>
+  </div>;
+}
+function ImgUp({value,onChange,label}){
+  const ref=useRef();
+  const pick=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const url=await uploadImage(f);if(url)onChange(url);e.target.value=""};
+  return <div>
+    <label style={{fontSize:13,color:"var(--text-dim)",fontWeight:500,display:"block",marginBottom:6}}>{label}</label>
+    <div className="img-zone" onClick={()=>ref.current&&ref.current.click()}>
+      <input ref={ref} type="file" accept="image/png,image/jpeg,image/gif,image/webp" style={{display:"none"}} onChange={pick}/>
+      {value?<img src={HOST+value} alt=""/>:<><I.img/><span>Click to upload</span></>}
+    </div>
+    {value&&<button onClick={e=>{e.stopPropagation();onChange("")}} style={{background:"none",border:"none",color:"var(--red)",fontSize:12,cursor:"pointer",marginTop:4}}>✕ Remove</button>}
+  </div>;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   DECK LIST — main dashboard
+   ═════════════════════════════════════════════════════════════════════════ */
+function DeckList({onSelect,onStudy,onTest}){
+  const [decks,setDecks]=useState([]);const [show,setShow]=useState(false);
+  const [nd,setNd]=useState({name:"",description:"",color:"#6366f1"});
+  const [stats,setStats]=useState(null);const [ok,setOk]=useState(true);
+  const colors=["#6366f1","#ec4899","#f59e0b","#22c55e","#3b82f6","#a855f7","#ef4444","#14b8a6"];
+  const load=useCallback(async()=>{const d=await api("/decks");if(d){setDecks(d);setOk(true)}else setOk(false);const s=await api("/stats");if(s)setStats(s)},[]);
+  useEffect(()=>{load()},[load]);
+  const create=async()=>{if(!nd.name.trim())return;await api("/decks",{method:"POST",body:nd});setNd({name:"",description:"",color:"#6366f1"});setShow(false);load()};
+  const del=async(e,id)=>{e.stopPropagation();if(confirm("Delete this deck and all its cards?")){await api("/decks/"+id,{method:"DELETE"});load()}};
+  const tDue=decks.reduce((s,d)=>s+d.stats.due,0);const tNew=decks.reduce((s,d)=>s+d.stats.new,0);
+
+  return <div style={{maxWidth:800,margin:"0 auto",padding:"40px 20px",position:"relative",zIndex:1}}>
+    <div style={{marginBottom:48}} className="anim-up">
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:8}}>
+        <div style={{width:40,height:40,borderRadius:10,background:"var(--accent)",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 0 30px var(--accent-glow)"}}><I.flip/></div>
+        <h1 style={{fontSize:28,fontWeight:700,fontFamily:"var(--mono)"}}>AnkiFlow</h1>
+      </div>
+      <p style={{color:"var(--text-dim)",fontSize:14,marginTop:4}}>Spaced repetition flashcards</p>
+    </div>
+
+    {!ok&&<div className="err-banner anim-up"><strong>⚠️ Backend not running!</strong><br/><code>python backend/app.py</code><br/><br/><Btn size="sm" onClick={load} style={{background:"var(--red)",color:"#fff",border:"none"}}>Retry</Btn></div>}
+
+    {ok&&stats&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:12,marginBottom:32}} className="anim-up">
+      {[{l:"Total Cards",v:stats.total_cards,c:"var(--accent)"},{l:"Today",v:stats.reviews_today,c:"var(--green)"},{l:"Due",v:tDue,c:"var(--orange)"},{l:"New",v:tNew,c:"var(--blue)"}].map((s,i)=>
+        <div key={i} style={{background:"var(--bg-card)",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)",padding:"16px 20px"}}>
+          <div style={{fontSize:28,fontWeight:700,fontFamily:"var(--mono)",color:s.c}}>{s.v}</div>
+          <div style={{fontSize:12,color:"var(--text-muted)",marginTop:4}}>{s.l}</div>
+        </div>)}
+    </div>}
+
+    {ok&&stats&&stats.daily_stats&&<div style={{background:"var(--bg-card)",borderRadius:"var(--radius)",border:"1px solid var(--border)",padding:"20px 24px",marginBottom:32}} className="anim-up">
+      <div style={{fontSize:13,color:"var(--text-dim)",marginBottom:16,fontWeight:500,display:"flex",alignItems:"center",gap:8}}><I.chart/> 7-Day Activity</div>
+      <div style={{display:"flex",alignItems:"flex-end",gap:6,height:60}}>
+        {stats.daily_stats.map((d,i)=>{const mx=Math.max(...stats.daily_stats.map(x=>x.reviews),1);const h=Math.max(4,(d.reviews/mx)*56);return<div key={i} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+          <div style={{fontSize:10,color:"var(--text-muted)",fontFamily:"var(--mono)"}}>{d.reviews>0?d.reviews:""}</div>
+          <div style={{width:"100%",height:h,borderRadius:3,background:d.reviews>0?"linear-gradient(180deg,var(--accent),rgba(99,102,241,.4))":"var(--border)"}}/>
+          <div style={{fontSize:9,color:"var(--text-muted)"}}>{new Date(d.date+"T12:00:00").toLocaleDateString("en",{weekday:"short"})}</div>
+        </div>})}
+      </div>
+    </div>}
+
+    {ok&&<>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
+        <h2 style={{fontSize:18,fontWeight:600}}>My Decks</h2>
+        <Btn onClick={()=>setShow(true)} size="sm"><I.plus/> New Deck</Btn>
+      </div>
+      {decks.length===0?<div style={{textAlign:"center",padding:"60px 20px",color:"var(--text-muted)",border:"2px dashed var(--border)",borderRadius:"var(--radius)"}}><p>Create your first deck to get started</p></div>
+      :<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:16}}>
+        {decks.map((dk,i)=><div key={dk.id} onClick={()=>onSelect(dk)} className="anim-up" style={{animationDelay:i*60+"ms",background:"var(--bg-card)",borderRadius:"var(--radius)",border:"1px solid var(--border)",padding:24,cursor:"pointer",transition:"all .25s",position:"relative",overflow:"hidden"}} onMouseEnter={e=>{e.currentTarget.style.borderColor=dk.color;e.currentTarget.style.transform="translateY(-4px)"}} onMouseLeave={e=>{e.currentTarget.style.borderColor="var(--border)";e.currentTarget.style.transform="translateY(0)"}}>
+          <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:dk.color}}/>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"start",marginBottom:12}}>
+            <h3 style={{fontSize:16,fontWeight:600,flex:1}}>{dk.name}</h3>
+            <button onClick={e=>del(e,dk.id)} style={{background:"none",border:"none",color:"var(--text-muted)",cursor:"pointer",padding:4}}><I.trash/></button>
+          </div>
+          {dk.description&&<p style={{fontSize:12,color:"var(--text-dim)",marginBottom:12}}>{dk.description}</p>}
+          <div style={{display:"flex",gap:10,fontSize:12,color:"var(--text-dim)",marginBottom:12}}>
+            <span>{dk.stats.total} cards</span>
+            {dk.stats.due>0&&<span style={{color:"var(--orange)"}}>{dk.stats.due} due</span>}
+            {dk.stats.new>0&&<span style={{color:"var(--blue)"}}>{dk.stats.new} new</span>}
+          </div>
+          <div style={{display:"flex",gap:6}}>
+            {(dk.stats.due>0||dk.stats.new>0)&&<Btn onClick={e=>{e.stopPropagation();onStudy(dk)}} size="sm" style={{flex:1,justifyContent:"center",background:dk.color}}><I.play/> Study</Btn>}
+            {dk.stats.total>=2&&<Btn onClick={e=>{e.stopPropagation();onTest(dk)}} size="sm" variant="ghost" style={{flex:1,justifyContent:"center"}}><I.test/> Test</Btn>}
+          </div>
+        </div>)}
+      </div>}
+    </>}
+
+    <Modal open={show} onClose={()=>setShow(false)} title="New Deck">
+      <div style={{display:"flex",flexDirection:"column",gap:16}}>
+        <Inp label="Name" placeholder="English → Russian" value={nd.name} onChange={e=>setNd(p=>({...p,name:e.target.value}))}/>
+        <Inp label="Description" placeholder="Optional" value={nd.description} onChange={e=>setNd(p=>({...p,description:e.target.value}))}/>
+        <div><label style={{fontSize:13,color:"var(--text-dim)",fontWeight:500,display:"block",marginBottom:8}}>Color</label>
+          <div style={{display:"flex",gap:8}}>{colors.map(c=><button key={c} onClick={()=>setNd(p=>({...p,color:c}))} style={{width:32,height:32,borderRadius:8,background:c,border:nd.color===c?"3px solid #fff":"3px solid transparent",cursor:"pointer"}}/>)}</div>
+        </div>
+        <div style={{display:"flex",gap:12,marginTop:8}}>
+          <Btn variant="ghost" onClick={()=>setShow(false)}>Cancel</Btn>
+          <Btn onClick={create} disabled={!nd.name.trim()}>Create</Btn>
+        </div>
+      </div>
+    </Modal>
+  </div>;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   DECK VIEW — card list with inline editing + image management
+   ═════════════════════════════════════════════════════════════════════════ */
+function DeckView({deck,onBack,onStudy,onTest}){
+  const [cards,setCards]=useState([]);const [showAdd,setShowAdd]=useState(false);const [showImp,setShowImp]=useState(false);
+  const [nc,setNc]=useState({front:"",back:"",hint:"",image_front:"",image_back:""});
+  const [impTxt,setImpTxt]=useState("");
+  // Full edit modal for existing cards (supports images)
+  const [editCard,setEditCard]=useState(null);
+  const [editData,setEditData]=useState({front:"",back:"",hint:"",image_front:"",image_back:""});
+
+  const load=useCallback(async()=>{const c=await api("/decks/"+deck.id+"/cards");if(c)setCards(c)},[deck.id]);
+  useEffect(()=>{load()},[load]);
+
+  const add=async()=>{if(!nc.front.trim()||!nc.back.trim())return;await api("/decks/"+deck.id+"/cards",{method:"POST",body:nc});setNc({front:"",back:"",hint:"",image_front:"",image_back:""});setShowAdd(false);load()};
+  const imp=async()=>{if(!impTxt.trim())return;const r=await api("/decks/"+deck.id+"/import",{method:"POST",body:{text:impTxt}});if(r){alert("Imported "+r.imported+" cards");setImpTxt("");setShowImp(false);load()}};
+  const delC=async id=>{await api("/cards/"+id,{method:"DELETE"});load()};
+  const saveEdit=async()=>{if(!editCard)return;await api("/cards/"+editCard.id,{method:"PUT",body:editData});setEditCard(null);load()};
+  const openEdit=c=>{setEditCard(c);setEditData({front:c.front,back:c.back,hint:c.hint||"",image_front:c.image_front||"",image_back:c.image_back||""})};
+  const resetDeck=async()=>{if(!confirm("Reset all progress for \""+deck.name+"\"? Cards will be kept but all stats cleared."))return;const r=await api("/decks/"+deck.id+"/reset",{method:"POST"});if(r)alert(r.cards_reset+" cards reset");load()};
+
+  return <div style={{maxWidth:800,margin:"0 auto",padding:"40px 20px",position:"relative",zIndex:1}}>
+    <div className="anim-up">
+      <Btn variant="ghost" size="sm" onClick={onBack} style={{marginBottom:24}}><I.back/> Back</Btn>
+      <div style={{borderBottom:"3px solid "+deck.color,paddingBottom:20,display:"flex",justifyContent:"space-between",alignItems:"start"}}>
+        <div><h1 style={{fontSize:24,fontWeight:700}}>{deck.name}</h1>{deck.description&&<p style={{color:"var(--text-dim)",fontSize:13,marginTop:4}}>{deck.description}</p>}</div>
+        <button className="rst-btn" onClick={resetDeck}><I.reset/> Reset Progress</button>
+      </div>
+    </div>
+
+    <div style={{display:"flex",gap:10,flexWrap:"wrap",margin:"24px 0"}} className="anim-up">
+      <Btn onClick={()=>setShowAdd(true)} size="sm"><I.plus/> Add Card</Btn>
+      <Btn variant="ghost" size="sm" onClick={()=>setShowImp(true)}><I.imp/> Import</Btn>
+      <div style={{marginLeft:"auto",display:"flex",gap:8}}>
+        {cards.length>0&&<Btn size="sm" style={{background:deck.color}} onClick={()=>onStudy(deck)}><I.play/> Study</Btn>}
+        {cards.length>=2&&<Btn size="sm" variant="ghost" onClick={()=>onTest(deck)}><I.test/> Test</Btn>}
+      </div>
+    </div>
+
+    {cards.length===0?<div style={{textAlign:"center",padding:"60px 20px",color:"var(--text-muted)",border:"2px dashed var(--border)",borderRadius:"var(--radius)"}}><p>Add your first card</p></div>
+    :<div style={{display:"flex",flexDirection:"column",gap:8}}>
+      {cards.map((c,i)=><div key={c.id} className="anim-slide" style={{animationDelay:i*30+"ms",background:"var(--bg-card)",borderRadius:"var(--radius-sm)",border:"1px solid var(--border)",padding:"14px 20px",display:"flex",alignItems:"center",gap:12}}>
+        {c.image_front&&<img src={HOST+c.image_front} style={{width:36,height:36,borderRadius:6,objectFit:"cover"}} alt=""/>}
+        <div style={{flex:1,display:"flex",alignItems:"center",gap:10}}>
+          <span style={{fontWeight:600}}>{c.front}</span>
+          <span style={{color:"var(--text-muted)",fontSize:14}}>→</span>
+          <span style={{color:"var(--text-dim)"}}>{c.back}</span>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:4}}>
+          {c.repetitions>0&&<span style={{fontSize:11,padding:"2px 8px",borderRadius:4,background:c.accuracy>70?"var(--green-dim)":"var(--orange-dim)",color:c.accuracy>70?"var(--green)":"var(--orange)",fontFamily:"var(--mono)"}}>{c.accuracy}%</span>}
+          <button onClick={()=>openEdit(c)} style={{background:"none",border:"none",color:"var(--text-muted)",cursor:"pointer",padding:6}}><I.edit/></button>
+          <button onClick={()=>delC(c.id)} style={{background:"none",border:"none",color:"var(--text-muted)",cursor:"pointer",padding:6}}><I.trash/></button>
+        </div>
+      </div>)}
+    </div>}
+
+    {/* Add Card Modal */}
+    <Modal open={showAdd} onClose={()=>setShowAdd(false)} title="New Card">
+      <div style={{display:"flex",flexDirection:"column",gap:16}}>
+        <Inp label="Front" placeholder="apple" value={nc.front} onChange={e=>setNc(p=>({...p,front:e.target.value}))}/>
+        <Inp label="Back" placeholder="яблоко" value={nc.back} onChange={e=>setNc(p=>({...p,back:e.target.value}))}/>
+        <Inp label="Hint (optional)" placeholder="A fruit" value={nc.hint} onChange={e=>setNc(p=>({...p,hint:e.target.value}))}/>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          <ImgUp label="📷 Front image" value={nc.image_front} onChange={v=>setNc(p=>({...p,image_front:v}))}/>
+          <ImgUp label="📷 Back image" value={nc.image_back} onChange={v=>setNc(p=>({...p,image_back:v}))}/>
+        </div>
+        <div style={{display:"flex",gap:12,marginTop:8}}>
+          <Btn variant="ghost" onClick={()=>setShowAdd(false)}>Cancel</Btn>
+          <Btn onClick={add} disabled={!nc.front.trim()||!nc.back.trim()}>Add</Btn>
+        </div>
+      </div>
+    </Modal>
+
+    {/* Edit Card Modal — full editing with images */}
+    <Modal open={!!editCard} onClose={()=>setEditCard(null)} title="Edit Card">
+      <div style={{display:"flex",flexDirection:"column",gap:16}}>
+        <Inp label="Front" value={editData.front} onChange={e=>setEditData(p=>({...p,front:e.target.value}))}/>
+        <Inp label="Back" value={editData.back} onChange={e=>setEditData(p=>({...p,back:e.target.value}))}/>
+        <Inp label="Hint" value={editData.hint} onChange={e=>setEditData(p=>({...p,hint:e.target.value}))}/>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          <ImgUp label="📷 Front image" value={editData.image_front} onChange={v=>setEditData(p=>({...p,image_front:v}))}/>
+          <ImgUp label="📷 Back image" value={editData.image_back} onChange={v=>setEditData(p=>({...p,image_back:v}))}/>
+        </div>
+        <div style={{display:"flex",gap:12,marginTop:8}}>
+          <Btn variant="ghost" onClick={()=>setEditCard(null)}>Cancel</Btn>
+          <Btn onClick={saveEdit} disabled={!editData.front.trim()||!editData.back.trim()}>Save</Btn>
+        </div>
+      </div>
+    </Modal>
+
+    {/* Import Modal */}
+    <Modal open={showImp} onClose={()=>setShowImp(false)} title="Import Cards">
+      <div style={{display:"flex",flexDirection:"column",gap:16}}>
+        <p style={{fontSize:13,color:"var(--text-dim)"}}>Format: <code style={{fontFamily:"var(--mono)",background:"var(--bg)",padding:"2px 6px",borderRadius:4}}>word;translation</code> — one pair per line.</p>
+        <textarea value={impTxt} onChange={e=>setImpTxt(e.target.value)} placeholder={"hello;привет\nworld;мир"} rows={8} style={{background:"var(--bg)",border:"1px solid var(--border)",borderRadius:"var(--radius-sm)",padding:16,color:"var(--text)",fontSize:14,fontFamily:"var(--mono)",outline:"none",resize:"vertical",lineHeight:1.8}}/>
+        <div style={{display:"flex",gap:12}}>
+          <Btn variant="ghost" onClick={()=>setShowImp(false)}>Cancel</Btn>
+          <Btn onClick={imp} disabled={!impTxt.trim()}><I.imp/> Import</Btn>
+        </div>
+      </div>
+    </Modal>
+  </div>;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   STUDY VIEW — flip card mode with SM-2 self-rating
+   ═════════════════════════════════════════════════════════════════════════ */
+function StudyView({deck,onBack}){
+  const [cards,setCards]=useState([]);const [cur,setCur]=useState(0);const [flipped,setFlipped]=useState(false);
+  const [done,setDone]=useState(false);const [loading,setLoading]=useState(true);const [res,setRes]=useState({correct:0,total:0});
+  const fr=useRef(false);const cr=useRef(0);const ar=useRef([]);
+  useEffect(()=>{fr.current=flipped},[flipped]);useEffect(()=>{cr.current=cur},[cur]);useEffect(()=>{ar.current=cards},[cards]);
+  useEffect(()=>{(async()=>{const d=await api("/decks/"+deck.id+"/study");if(d&&d.cards&&d.cards.length>0)setCards(d.cards);else setDone(true);setLoading(false)})()},[deck.id]);
+  const rate=useCallback(async q=>{const c=ar.current[cr.current];if(!c)return;await api("/cards/"+c.id+"/review",{method:"POST",body:{quality:q,mode:"flip"}});setRes(p=>({correct:p.correct+(q>=3?1:0),total:p.total+1}));setFlipped(false);setTimeout(()=>{if(cr.current+1>=ar.current.length)setDone(true);else setCur(c=>c+1)},300)},[]);
+  useEffect(()=>{const h=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!fr.current)setFlipped(true)}if(fr.current){if(e.key==="1")rate(1);if(e.key==="2")rate(3);if(e.key==="3")rate(4);if(e.key==="4")rate(5)}};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[rate]);
+
+  if(loading)return<div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh"}}><div style={{color:"var(--text-dim)",fontFamily:"var(--mono)"}}>Loading...</div></div>;
+  if(done){const acc=res.total>0?Math.round(res.correct/res.total*100):0;return<div style={{maxWidth:500,margin:"0 auto",padding:"80px 20px",textAlign:"center",position:"relative",zIndex:1}} className="anim-up">
+    <div style={{fontSize:48,marginBottom:16}}>{acc>=75?"🏆":acc>=50?"💪":"📚"}</div>
+    <h2 style={{fontSize:24,fontWeight:700,marginBottom:8}}>Session Complete!</h2>
+    <p style={{color:"var(--text-dim)",marginBottom:32}}>{res.total>0?res.correct+" of "+res.total+" correct ("+acc+"%)":"All caught up!"}</p>
+    <Btn onClick={onBack}><I.back/> Back to Decks</Btn>
+  </div>}
+  const card=cards[cur];const prog=(cur/cards.length)*100;
+  return <div style={{maxWidth:600,margin:"0 auto",padding:"40px 20px",display:"flex",flexDirection:"column",minHeight:"calc(100vh - 80px)",position:"relative",zIndex:1}}>
+    <div className="anim-up" style={{marginBottom:32}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+        <Btn variant="ghost" size="sm" onClick={onBack}><I.back/> Exit</Btn>
+        <span style={{fontFamily:"var(--mono)",fontSize:13,color:"var(--text-dim)"}}>{cur+1}/{cards.length}</span>
+      </div>
+      <div className="prog-track"><div className="prog-fill" style={{width:prog+"%",background:deck.color}}/></div>
+    </div>
+    <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}>
+      <div className="flip-container" onClick={()=>setFlipped(f=>!f)}>
+        <div className={"flip-inner"+(flipped?" flipped":"")}>
+          <div className="flip-face flip-front">
+            <div style={{fontSize:11,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:2,marginBottom:12}}>Question</div>
+            {card.image_front&&<img src={HOST+card.image_front} className="card-img" alt=""/>}
+            <div style={{fontSize:30,fontWeight:700,textAlign:"center"}}>{card.front}</div>
+            {card.hint&&<div style={{fontSize:13,color:"var(--text-muted)",marginTop:16,fontStyle:"italic"}}>💡 {card.hint}</div>}
+            <div style={{fontSize:12,color:"var(--text-muted)",marginTop:20}}>Click to reveal</div>
+          </div>
+          <div className="flip-face flip-back">
+            <div style={{fontSize:11,color:"var(--accent)",textTransform:"uppercase",letterSpacing:2,marginBottom:12}}>Answer</div>
+            {card.image_back&&<img src={HOST+card.image_back} className="card-img" alt=""/>}
+            <div style={{fontSize:26,fontWeight:700,textAlign:"center",color:"var(--accent)"}}>{card.back}</div>
+            <div style={{fontSize:14,color:"var(--text-dim)",marginTop:16}}>{card.front}</div>
+          </div>
+        </div>
+      </div>
+      {flipped&&<div className="anim-up" style={{marginTop:32,width:"100%",maxWidth:520}}>
+        <div style={{display:"flex",gap:8}}>
+          <button className="rating-btn r-fail" onClick={()=>rate(1)}>Again <kbd>1</kbd></button>
+          <button className="rating-btn r-hard" onClick={()=>rate(3)}>Hard <kbd>2</kbd></button>
+          <button className="rating-btn r-good" onClick={()=>rate(4)}>Good <kbd>3</kbd></button>
+          <button className="rating-btn r-easy" onClick={()=>rate(5)}>Easy <kbd>4</kbd></button>
+        </div>
+      </div>}
+      {!flipped&&<div style={{marginTop:16,fontSize:12,color:"var(--text-muted)"}}><kbd>Space</kbd> / <kbd>Enter</kbd></div>}
+    </div>
+  </div>;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   TEST SETUP — choose test length with slider
+   ═════════════════════════════════════════════════════════════════════════ */
+function TestSetup({deck,onStart,onBack}){
+  const [count,setCount]=useState(deck.stats.total);
+  const max=deck.stats.total*3;
+  return <div style={{maxWidth:500,margin:"0 auto",padding:"80px 20px",position:"relative",zIndex:1}} className="anim-up">
+    <Btn variant="ghost" size="sm" onClick={onBack} style={{marginBottom:32}}><I.back/> Back</Btn>
+    <div style={{background:"var(--bg-card)",borderRadius:"var(--radius)",border:"1px solid var(--border)",padding:32}}>
+      <h2 style={{fontSize:22,fontWeight:700,marginBottom:8}}>Test Settings</h2>
+      <p style={{color:"var(--text-dim)",fontSize:14,marginBottom:28}}>Deck: <strong style={{color:"var(--text)"}}>{deck.name}</strong> ({deck.stats.total} cards)</p>
+      <div className="slider-w">
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <label style={{fontSize:14,fontWeight:600}}>Number of questions</label>
+          <span style={{fontFamily:"var(--mono)",fontSize:20,fontWeight:700,color:"var(--accent)"}}>{count}</span>
+        </div>
+        <input type="range" min={Math.min(2,deck.stats.total)} max={max} value={count} onChange={e=>setCount(parseInt(e.target.value))}/>
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"var(--text-muted)"}}>
+          <span>{Math.min(2,deck.stats.total)}</span>
+          <span>{deck.stats.total} (1×)</span>
+          <span>{deck.stats.total*2} (2×)</span>
+          <span>{max} (3×)</span>
+        </div>
+      </div>
+      <div style={{marginTop:8,padding:"12px 16px",background:"var(--bg)",borderRadius:"var(--radius-sm)",fontSize:13,color:"var(--text-dim)",lineHeight:1.6}}>
+        Each question randomly uses <strong style={{color:"var(--text)"}}>multiple choice</strong> (60%) or <strong style={{color:"var(--text)"}}>type-in</strong> (40%). Half the questions are <strong style={{color:"var(--text)"}}>inverted</strong> (translation → word).
+      </div>
+      <Btn onClick={()=>onStart(count)} style={{width:"100%",justifyContent:"center",marginTop:24}}><I.test/> Start Test ({count} questions)</Btn>
+    </div>
+  </div>;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   TEST VIEW — mixed quiz + typing with server-driven mode per question
+   ═════════════════════════════════════════════════════════════════════════ */
+function TestView({deck,testCards,onBack}){
+  const [cur,setCur]=useState(0);const [done,setDone]=useState(false);
+  const [results,setResults]=useState({correct:0,total:0});
+  const [selected,setSelected]=useState(null);const [answered,setAnswered]=useState(false);
+  const [typed,setTyped]=useState("");const [typRes,setTypRes]=useState(null);
+  const inputRef=useRef();
+  const tc=testCards[cur]||null;const curMode=tc?tc.mode:"quiz";
+
+  const nextCard=useCallback((ok)=>{
+    setResults(p=>({correct:p.correct+(ok?1:0),total:p.total+1}));
+    setTimeout(()=>{setSelected(null);setAnswered(false);setTyped("");setTypRes(null);
+      if(cur+1>=testCards.length)setDone(true);else setCur(c=>c+1);
+    },1200);
+  },[cur,testCards.length]);
+
+  const handleQuiz=useCallback((opt,idx)=>{
+    if(answered)return;setSelected(idx);setAnswered(true);
+    const ok=opt===tc.correct_answer;
+    api("/cards/"+tc.card.id+"/review",{method:"POST",body:{quality:ok?4:1,mode:"quiz",inverted:tc.inverted}});
+    nextCard(ok);
+  },[answered,tc,nextCard]);
+
+  const handleType=useCallback(()=>{
+    if(typRes||!typed.trim())return;
+    const ok=typed.trim().toLowerCase()===tc.correct_answer.trim().toLowerCase();
+    setTypRes(ok?"correct":"wrong");
+    api("/cards/"+tc.card.id+"/review",{method:"POST",body:{quality:ok?4:1,mode:"typing",inverted:tc.inverted}});
+    nextCard(ok);
+  },[typed,tc,typRes,nextCard]);
+
+  useEffect(()=>{const h=e=>{
+    if(curMode==="quiz"&&!answered){const n=parseInt(e.key);if(n>=1&&n<=4&&tc&&tc.options[n-1])handleQuiz(tc.options[n-1],n-1)}
+    if(curMode==="typing"&&e.key==="Enter"&&typed.trim())handleType();
+  };window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[curMode,answered,tc,typed,handleQuiz,handleType]);
+  useEffect(()=>{if(curMode==="typing"&&inputRef.current)inputRef.current.focus()},[cur,curMode]);
+
+  if(done){const acc=results.total>0?Math.round(results.correct/results.total*100):0;
+    const gc=acc>=75?"var(--green)":acc>=50?"var(--orange)":"var(--red)";
+    return<div style={{maxWidth:500,margin:"0 auto",padding:"80px 20px",textAlign:"center",position:"relative",zIndex:1}} className="anim-up">
+      <div style={{fontSize:48,marginBottom:16}}>{acc>=75?"🏆":acc>=50?"💪":"📚"}</div>
+      <h2 style={{fontSize:24,fontWeight:700,marginBottom:8}}>Test Complete!</h2>
+      <p style={{fontSize:20,color:gc,fontWeight:700,marginBottom:8}}>{acc>=75?"Excellent!":acc>=50?"Not bad!":"Keep practicing!"}</p>
+      <p style={{color:"var(--text-dim)",marginBottom:32}}>{results.correct} of {results.total} correct ({acc}%)</p>
+      <div style={{marginBottom:32}}><div className="prog-track" style={{maxWidth:300,margin:"0 auto"}}><div className="prog-fill" style={{width:acc+"%",background:gc}}/></div></div>
+      <Btn onClick={onBack}><I.back/> Back to Decks</Btn>
+    </div>}
+
+  if(!tc)return null;
+  const prog=(cur/testCards.length)*100;
+  return <div style={{maxWidth:600,margin:"0 auto",padding:"40px 20px",display:"flex",flexDirection:"column",minHeight:"calc(100vh - 80px)",position:"relative",zIndex:1}}>
+    <div className="anim-up" style={{marginBottom:24}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+        <Btn variant="ghost" size="sm" onClick={onBack}><I.back/> Exit</Btn>
+        <span style={{fontFamily:"var(--mono)",fontSize:13,color:"var(--text-dim)"}}>{cur+1}/{testCards.length}</span>
+      </div>
+      <div className="prog-track"><div className="prog-fill" style={{width:prog+"%",background:deck.color}}/></div>
+    </div>
+    <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center"}}>
+      <div style={{background:"var(--bg-card)",borderRadius:"var(--radius)",border:"1px solid var(--border)",padding:"28px 36px",width:"100%",maxWidth:520,textAlign:"center",marginBottom:24}}>
+        <div style={{display:"flex",justifyContent:"center",gap:8,marginBottom:12}}>
+          {tc.inverted&&<span className="badge-inv">🔄 Inverted</span>}
+          <span className="badge-mode">{curMode==="quiz"?"🔘 Choice":"⌨️ Type"}</span>
+        </div>
+        <div style={{fontSize:11,color:"var(--text-muted)",textTransform:"uppercase",letterSpacing:2,marginBottom:10}}>{tc.inverted?"Find the word":"Find the translation"}</div>
+        {tc.question_image&&<img src={HOST+tc.question_image} className="card-img" alt=""/>}
+        <div style={{fontSize:28,fontWeight:700}}>{tc.question}</div>
+      </div>
+
+      {curMode==="quiz"&&<div style={{display:"flex",flexDirection:"column",gap:10,width:"100%",maxWidth:520}}>
+        {tc.options.map((opt,i)=>{
+          let cls="q-opt";
+          if(answered){if(opt===tc.correct_answer)cls+=" correct";else if(i===selected)cls+=" wrong";else cls+=" reveal"}
+          return <button key={i} className={cls+(answered&&i===selected&&opt!==tc.correct_answer?" shake":answered&&opt===tc.correct_answer?" pop":"")} onClick={()=>handleQuiz(opt,i)}>
+            <span className="kh">{i+1}</span>{opt}
+          </button>})}
+      </div>}
+
+      {curMode==="typing"&&<div style={{width:"100%",maxWidth:520}}>
+        <input ref={inputRef} className={"t-input"+(typRes==="correct"?" t-ok":typRes==="wrong"?" t-no":"")} value={typed} onChange={e=>setTyped(e.target.value)} placeholder="Type your answer..." disabled={!!typRes}/>
+        {typRes==="wrong"&&<div className="anim-up" style={{marginTop:12,textAlign:"center",color:"var(--green)",fontSize:15}}>Correct answer: <strong>{tc.correct_answer}</strong></div>}
+        {typRes==="correct"&&<div className="anim-up" style={{marginTop:12,textAlign:"center",color:"var(--green)",fontSize:15}}>✓ Correct!</div>}
+        {!typRes&&<div style={{marginTop:12,textAlign:"center"}}><Btn onClick={handleType} disabled={!typed.trim()}>Check <kbd>Enter</kbd></Btn></div>}
+      </div>}
+    </div>
+  </div>;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   APP — top-level router
+   ═════════════════════════════════════════════════════════════════════════ */
+function App(){
+  const [view,setView]=useState("decks");const [deck,setDeck]=useState(null);const [testCards,setTestCards]=useState([]);
+  const startTest=async count=>{const d=await api("/decks/"+deck.id+"/test?count="+count);if(d&&d.cards&&d.cards.length>0){setTestCards(d.cards);setView("test-run")}else alert("Could not load test")};
+  const back=()=>{setView("decks");setDeck(null);setTestCards([])};
+
+  return <div style={{minHeight:"100vh",position:"relative"}}>
+    <div className="glow-orb" style={{width:500,height:500,background:"var(--accent)",top:-200,right:-200}}/>
+    <div className="glow-orb" style={{width:400,height:400,background:"var(--pink)",bottom:-100,left:-150}}/>
+    {view==="decks"&&<DeckList onSelect={d=>{setDeck(d);setView("deck")}} onStudy={d=>{setDeck(d);setView("study")}} onTest={d=>{setDeck(d);setView("test-setup")}}/>}
+    {view==="deck"&&deck&&<DeckView deck={deck} onBack={back} onStudy={d=>{setDeck(d);setView("study")}} onTest={d=>{setDeck(d);setView("test-setup")}}/>}
+    {view==="study"&&deck&&<StudyView deck={deck} onBack={back}/>}
+    {view==="test-setup"&&deck&&<TestSetup deck={deck} onStart={startTest} onBack={back}/>}
+    {view==="test-run"&&deck&&<TestView deck={deck} testCards={testCards} onBack={back}/>}
+  </div>;
+}
+
+ReactDOM.render(<App/>,document.getElementById("root"));
+</script>
+</body>
+</html>
